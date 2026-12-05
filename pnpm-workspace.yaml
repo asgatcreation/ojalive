@@ -8,3 +8,18 @@ packages:
 allowBuilds:
   esbuild: true
   msgpackr-extract: true
+
+# Transitive dependencies pinned above a published advisory. Each of these is a
+# package we never ask for directly, so it cannot be fixed by bumping one of our
+# own; an override is the only lever. Remove an entry once the package that
+# pulls it in has bumped its own range past the advisory.
+overrides:
+  # GHSA-ghv9-86vm-4v8m — command injection on Windows. Comes in under eslint.
+  cross-spawn: 7.1.2
+  # GHSA-v775-f652-7rv6 and the ws pong-flood advisory. Comes in under
+  # socket.io, whose own range (~6.6.0) already allows this version; 6.6.13
+  # requires ws ^8.23.0, so this fixes both.
+  engine.io: 6.6.13
+  # The same ws advisory again, reached through socket.io-adapter and
+  # engine.io-client, whose ranges still allow 8.18.
+  ws: 8.23.1

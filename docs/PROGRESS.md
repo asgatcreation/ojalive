@@ -352,3 +352,9 @@ CI failure locally by deleting every `dist`, `.turbo` and `.next` directory firs
   expression index if a category page gets slow. Measure in milestone 11 before adding one.
 - **A schema can be valid and still unwise.** Validation catches what is wrong, not what is silly;
   the admin console in milestone 9 should preview the generated form before publishing.
+- **Three transitive dependencies are pinned by override** in `pnpm-workspace.yaml`: `cross-spawn`
+  (command injection on Windows, reached through eslint), `engine.io` and `ws` (two denial-of-service
+  advisories, reached through socket.io and its adapter). None of them is a direct dependency, so an
+  override is the only lever. The CI audit job failed on these the moment the advisories were
+  published — not because of any change here. Drop each entry once the package that pulls it in has
+  moved its own range past the advisory.
