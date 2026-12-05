@@ -23,6 +23,7 @@
     "paths": {
       "@ojalive/shared": ["packages/shared/src/index.ts"],
       "@ojalive/bid-engine": ["packages/bid-engine/src/index.ts"],
+      "@ojalive/categories": ["packages/categories/src/index.ts"],
       "@ojalive/payments": ["packages/payments/src/index.ts"],
       "@ojalive/db": ["packages/db/src/index.ts"],
       "@ojalive/live": ["packages/live/src/index.ts"],

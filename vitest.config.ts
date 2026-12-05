@@ -11,6 +11,7 @@ export default defineConfig({
     alias: {
       '@ojalive/shared': fromRoot('./packages/shared/src/index.ts'),
       '@ojalive/bid-engine': fromRoot('./packages/bid-engine/src/index.ts'),
+      '@ojalive/categories': fromRoot('./packages/categories/src/index.ts'),
       '@ojalive/payments': fromRoot('./packages/payments/src/index.ts'),
       '@ojalive/db': fromRoot('./packages/db/src/index.ts'),
       // Test-only, and listed BEFORE the bare package name: Vite matches alias

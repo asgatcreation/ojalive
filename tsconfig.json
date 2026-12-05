@@ -3,6 +3,7 @@
   "references": [
     { "path": "./packages/shared" },
     { "path": "./packages/bid-engine" },
+    { "path": "./packages/categories" },
     { "path": "./packages/db" },
     { "path": "./packages/live" },
     { "path": "./packages/payments" },

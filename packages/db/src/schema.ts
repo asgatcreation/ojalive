@@ -29,6 +29,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+import type { CategoryRulesDocument, CategorySchemaDocument } from '@ojalive/categories';
 import type { StoredLotRules } from './rules.js';
 
 const createdAt = timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -83,6 +84,92 @@ export const sales = pgTable(
   (table) => [uniqueIndex('sales_slug_key').on(table.slug)],
 );
 
+// --- the category engine (design doc §6.2 and §9) ---------------------------
+
+export const categories = pgTable(
+  'categories',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    parentId: uuid('parent_id'),
+    slug: text('slug').notNull(),
+    /** Materialised path, so a subtree is one indexed prefix query. */
+    path: text('path').notNull(),
+    name: text('name').notNull(),
+    icon: text('icon'),
+    seoTitle: text('seo_title'),
+    seoDescription: text('seo_description'),
+    sort: integer('sort').notNull().default(0),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex('categories_slug_key').on(table.slug),
+    index('categories_path_idx').on(table.path),
+    index('categories_parent_idx').on(table.parentId),
+  ],
+);
+
+export const schemaVersionStatus = pgEnum('schema_version_status', [
+  'draft',
+  'published',
+  'retired',
+]);
+
+/**
+ * A category's attribute schema, versioned.
+ *
+ * A published version is **immutable**. Changing a category's fields publishes
+ * a new one; every lot keeps the `schema_version_id` it was created under and
+ * goes on validating and rendering against that (design doc §9.3). This is
+ * expand-then-contract applied to schemas that users define, rather than to
+ * database columns.
+ */
+export const categorySchemaVersions = pgTable(
+  'category_schema_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    categoryId: uuid('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'restrict' }),
+    version: integer('version').notNull(),
+    status: schemaVersionStatus('status').notNull().default('draft'),
+    /** Validated by `parseSchemaDocument` before it is ever published. */
+    fields: jsonb('fields').notNull().$type<CategorySchemaDocument>(),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    publishedBy: uuid('published_by').references(() => users.id, { onDelete: 'restrict' }),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex('category_schema_versions_key').on(table.categoryId, table.version),
+    index('category_schema_versions_status_idx').on(table.categoryId, table.status),
+  ],
+);
+
+/**
+ * The commercial and auction rules for a category (design doc §9.4).
+ *
+ * These are never read live by a running auction. They are copied onto a lot
+ * when it is scheduled, because an auction's terms must not move under the
+ * bidders — see `lots.rules_snapshot`.
+ */
+export const categoryRules = pgTable(
+  'category_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    categoryId: uuid('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'restrict' }),
+    version: integer('version').notNull(),
+    rules: jsonb('rules').notNull().$type<CategoryRulesDocument>(),
+    effectiveFrom: timestamp('effective_from', { withTimezone: true }).notNull().defaultNow(),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex('category_rules_key').on(table.categoryId, table.version),
+    index('category_rules_effective_idx').on(table.categoryId, table.effectiveFrom),
+  ],
+);
+
 export const lotStatus = pgEnum('lot_status', [
   'draft',
   'submitted',
@@ -105,6 +192,16 @@ export const lots = pgTable(
       .notNull()
       .references(() => sales.id, { onDelete: 'restrict' }),
     sellerId: uuid('seller_id').references(() => users.id, { onDelete: 'restrict' }),
+    /**
+     * Nullable on purpose: this is the expand half of expand-then-contract.
+     * Lots created before the category engine existed have no category, and a
+     * NOT NULL column would have required inventing one for them.
+     */
+    categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'restrict' }),
+    /** The schema version this lot's attributes were validated against. */
+    schemaVersionId: uuid('schema_version_id').references(() => categorySchemaVersions.id, {
+      onDelete: 'restrict',
+    }),
     lotNumber: integer('lot_number').notNull(),
     title: text('title').notNull(),
     slug: text('slug').notNull(),
@@ -139,6 +236,10 @@ export const lots = pgTable(
   (table) => [
     uniqueIndex('lots_sale_lot_number_key').on(table.saleId, table.lotNumber),
     uniqueIndex('lots_slug_key').on(table.slug),
+    index('lots_category_idx').on(table.categoryId, table.status),
+    // Attribute containment and facet queries come straight from the category
+    // schema, so the JSONB column is indexed for them (design doc §6.7).
+    index('lots_attributes_idx').using('gin', table.attributes),
     // The hot query: which open lots are due to close. Partial, because the
     // answer only ever concerns open lots.
     index('lots_open_ends_at_idx')
@@ -250,6 +351,9 @@ export const lotClosures = pgTable('lot_closures', {
   outcome: closureOutcome('outcome').notNull(),
 });
 
+export type CategoryRow = typeof categories.$inferSelect;
+export type CategorySchemaVersionRow = typeof categorySchemaVersions.$inferSelect;
+export type CategoryRulesRow = typeof categoryRules.$inferSelect;
 export type UserRow = typeof users.$inferSelect;
 export type SaleRow = typeof sales.$inferSelect;
 export type LotRow = typeof lots.$inferSelect;

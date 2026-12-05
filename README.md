@@ -98,6 +98,7 @@ checked against each other rather than trusted:
 | A retry places one bid                      | Twenty copies of one bid at once: one acceptance, nineteen replays of the original outcome |
 | A lot closes exactly once                   | Twenty workers closing the same lot at once: one closure row, one close event              |
 | Losing Redis costs nothing                  | Every key for a live lot deleted mid-auction, then rebuilt from the log and carried on     |
+| A new category needs no code                | A category named nowhere else in the repository: published, validated, rendered, filtered  |
 
 Run them yourself with `pnpm docker:up && pnpm test:int`.
 
@@ -121,7 +122,14 @@ Staff define each category's attribute schema in the admin console — field typ
 fields are filters, which show on cards. Forms, filters, lot pages and the zod validators are all
 generated from that schema. Schemas are versioned, so changing a category never breaks a lot that is
 already live. Per-category rules cover increments, deposits, buyer's premium, VAT, the anti-sniping
-window, required documents and condition grading. New categories need no code.
+window, required documents and condition grading, and they are frozen onto a lot when it is
+scheduled so an auction's terms cannot move under the bidders.
+
+New categories need no code, and that is a test rather than a claim: the integration suite adds
+"Industrial Sewing Machines" — a category named nowhere else in the repository — publishes its
+schema, validates lots against it, renders its specification table with the serial number masked,
+and finds lots through real SQL using filters the schema itself declared.
+→ [ADR-0010](docs/adr/0010-category-schemas-are-data.md)
 
 **Settlement**
 Deposits · invoices with buyer's premium and VAT · payments via card, bank transfer and USSD ·
@@ -169,6 +177,9 @@ Lagos edge in front for the assets, is the only layout that can hit p95 under 15
 | [`apps/worker`](apps/worker)                 | BullMQ: lot closing, the stuck-lot sweeper, bid persistence, settlement, notifications, demo bots.                     |
 | [`packages/shared`](packages/shared)         | Types, zod schemas, money as integer kobo, clocks, ids. No I/O.                                                        |
 | [`packages/bid-engine`](packages/bid-engine) | **Pure** bidding logic — no Redis, no database, no `Date.now()`. The reference model the Lua script is tested against. |
+| [`packages/categories`](packages/categories) | The category engine: schemas and auction rules as data. Validators, forms, spec tables and filters, all generated.     |
+| [`packages/db`](packages/db)                 | Drizzle schema, migrations and every query the bidding and category paths make. Postgres is the source of truth.       |
+| [`packages/live`](packages/live)             | The real-time path: the Lua scripts, the per-lot event stream, closing, and the public broadcast shapes.               |
 | [`packages/payments`](packages/payments)     | The `PaymentGateway` interface, implemented with [naija-pay](https://github.com/asgatcreation/naija-pay).              |
 | [`load-tests/`](load-tests)                  | k6 scripts for the load and race tests.                                                                                |
 | [`infra/`](infra)                            | Docker Compose for local Postgres and Redis, and the Redis configuration.                                              |

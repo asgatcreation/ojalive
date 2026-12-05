@@ -13,3 +13,5 @@ inherit. Format: context, decision, why, alternatives considered, consequences.
 | [0006](0006-socketio-redis-adapter-own-resync.md)      | Socket.IO redis-adapter plus our own sequence resync                  | Accepted |
 | [0007](0007-tie-breaking-and-order-independence.md)    | Ties go to the earlier maximum, and what order independence claims    | Accepted |
 | [0008](0008-per-lot-streams-for-persistence.md)        | One Redis Stream per lot, drained by a consumer group                 | Accepted |
+| [0009](0009-deltas-by-tailing-the-stream.md)           | Broadcast deltas by tailing each lot's stream (amends 0006)           | Accepted |
+| [0010](0010-category-schemas-are-data.md)              | Category schemas and rules are data, not code                         | Accepted |

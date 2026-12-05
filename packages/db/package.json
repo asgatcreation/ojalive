@@ -15,10 +15,12 @@
     "build": "tsc -b",
     "clean": "rm -rf dist *.tsbuildinfo",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx src/migrate.ts"
+    "db:migrate": "tsx src/migrate.ts",
+    "db:seed": "tsx src/seed/run.ts"
   },
   "dependencies": {
     "@ojalive/bid-engine": "workspace:*",
+    "@ojalive/categories": "workspace:*",
     "@ojalive/shared": "workspace:*",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1",

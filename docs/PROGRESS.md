@@ -2,7 +2,7 @@
 
 Read this and `CLAUDE.md` at the start of every session, then continue from "Next".
 
-Last updated: **20 November 2026**
+Last updated: **6 December 2026**
 
 ---
 
@@ -11,17 +11,19 @@ Last updated: **20 November 2026**
 **Milestone 1 (design & plan): complete and approved.**
 **Milestone 2 (monorepo scaffold): complete. Pushed to `main` and CI is green.**
 **Milestone 3 (the pure bid engine): complete. 96 tests, including the order-independence property.**
-**Milestone 4 (atomic bid acceptance on Redis and Postgres): complete. 125 unit tests plus 23
-integration tests against real Postgres, Redis and Lua.**
+**Milestone 4 (atomic bid acceptance on Redis and Postgres): complete.**
+**Milestone 5 (the real-time layer): complete. Deltas measured at 4–23 ms against a 500 ms target.**
+**Milestone 6 (the flexible category engine): complete. A category nobody wrote code for is added,
+validated, rendered, frozen onto a lot and filtered in SQL — proved end to end against a real
+database.**
 
-`pnpm verify` is green: Prettier, ESLint, `tsc -b`, **134 unit tests passing**, and all 8 packages
-building. `pnpm test:int` is green too: **42 integration tests** covering 300 simultaneous bids on
-one lot, idempotency, exactly-once closing, recovery from losing Redis entirely, and delta delivery
-across two API instances. Local Postgres 18.6 and Redis 8.10.3 come up healthy with the settings the bid engine
-depends on. The holding page was checked in the browser at phone and desktop widths in light and
-dark. **GitHub Actions run #11 on commit `e01fd89` passed all four jobs**: verify (52 s), integration
-tests against real Postgres, Redis and Lua (57 s), secret scanning (8 s) and dependency audit
-(27 s). Repository: https://github.com/asgatcreation/ojalive
+`pnpm verify` is green: Prettier, ESLint, `tsc -b`, **260 unit tests passing**, and all 8 packages
+building. `pnpm test:int` is green too: **50 integration tests** covering 300 simultaneous bids on
+one lot, idempotency, exactly-once closing, recovery from losing Redis entirely, delta delivery
+across two API instances, and the whole category engine against real Postgres. Local Postgres 18.6
+and Redis 8.10.3 come up healthy with the settings the bid engine depends on. The holding page was
+checked in the browser at phone and desktop widths in light and dark, with no console errors.
+Repository: https://github.com/asgatcreation/ojalive
 
 ## Done
 
@@ -201,18 +203,57 @@ CI failure locally by deleting every `dist`, `.turbo` and `.next` directory firs
   five-second delivery failures turned out to be Postgres seeding and cleanup around the assertions —
   which is why the timings are now measured on their own.
 
-## Next (milestone 6 — the category engine)
+### Milestone 6 — the flexible category engine (6 December 2026)
 
-1. **`categories`, `category_schema_versions`, `category_rules`**: the tables from design doc §6.2,
-   with versioned JSONB attribute schemas.
-2. **zod validators generated from a published schema version**, so a lot's attributes are validated
-   against the version it was created under and never against a later one.
-3. **`rules_snapshot` written at scheduling**, from `category_rules` — the mechanism already exists
-   and is already honoured by the engine; milestone 6 is what fills it from a real category.
-4. **The launch categories seeded**: vehicles, phones, electronics, computers, appliances, art,
-   jewellery and watches, luxury fashion, furniture, generators and machinery, and corporate or
-   government asset disposals.
-5. **A test that a new category can be added with no code change**, which is the whole claim.
+- **Category schemas are data, not code. ADR-0010.** `categories`,
+  `category_schema_versions` and `category_rules` hold a category's fields and its auction terms as
+  validated JSONB. Nothing in the codebase names a category: `packages/categories` generates the
+  attribute validator, the seller's form, the lot page's specification table, the card summary, the
+  category page's filters and the engine's own increment table from one document.
+- **The claim is tested, not asserted.** `packages/db/src/categories.int.test.ts` adds "Industrial
+  Sewing Machines" — a category mentioned nowhere else in the repository — publishes its schema,
+  saves its rules, validates lots against it, freezes the rules onto a lot, renders the spec table
+  with the serial number masked, and finds lots through real SQL using filters the schema itself
+  declared. No code change anywhere.
+- **A published schema version is immutable.** Publishing writes version _n+1_ and retires _n_ in
+  one transaction; a lot keeps the `schema_version_id` it was created under. The test publishes a
+  version 2 that demands a warranty and shows the version 1 lot still validating and still rendering.
+- **Unknown attribute keys are refused** (`z.strictObject`), so a typo in a form cannot become a
+  permanent column of junk. Adding a field means publishing a version.
+- **Staff-written regular expressions are treated as a denial-of-service surface.** A pattern must
+  compile, stay under 200 characters, and contain no nested quantifiers (`(a+)+`), and text is
+  length-capped **before** the pattern runs. All of that is tested.
+- **The seven launch categories are seeded as data** — vehicles, phones and tablets, computers and
+  laptops, generators, power and machinery, jewellery and watches, art and collectibles, and
+  corporate and government disposals — typed as `unknown` and parsed by the seeder, so nothing
+  asserts they are valid; `launch-categories.test.ts` proves it. Electronics, appliances, luxury
+  fashion, furniture and charity auctions are deliberately left to the admin console, which is the
+  claim this package exists to support.
+- **Two real bugs found by writing the tests.** Filter ranges were split on `-`, which made every
+  date range nonsense (`2010-01-01..2020-12-31` could not be parsed at all) — the separator is now
+  `..`. And `toBasisPoints` rounded silently, so 7.555% would have quietly become 756 basis points;
+  it now refuses anything finer than two decimal places.
+- **Mutation testing again.** Five mutations: allowing unknown attribute keys, unmasking sensitive
+  values, accepting undeclared filter options, truncating instead of rounding basis points, and
+  removing the `jsonb_typeof` guard. Four were caught; the fifth (truncation) exposed a missing case
+  and a test for 1.15% — which is `114.99999999999999` in binary floating point — was added, after
+  which it was caught too. Two further mutations turned out to be semantic no-ops (JSONB containment
+  is subset containment either way), which is worth knowing rather than guessing at.
+- **Money, time and percentages convert at one boundary.** Percent becomes basis points, seconds
+  become milliseconds, and amounts become `bigint` kobo as they leave `packages/categories`. JSONB
+  cannot hold a `bigint`, so a lot's stored rules keep amounts as strings (`StoredLotRules`).
+
+## Next (milestone 7 — the public site and live bidding UI)
+
+1. **Authentication and verification tiers** — the bid endpoint cannot exist before an authenticated
+   caller does. `better-auth` is the lean; the decision is made properly here.
+2. **The bid endpoint**, over sockets and REST, with the idempotency key the engine already expects.
+3. **Lot and category pages, server-rendered for SEO**, built from `formModel`, `specTable`,
+   `cardSummary` and `filterModel` — no per-category code.
+4. **The live bidding UI**: countdown, soft-close extension, proxy bid entry, quick-bid buttons, and
+   the reconnect path a Nigerian mobile network actually needs.
+5. **Browser testing with Playwright**, deferred from milestone 5 because there was nothing to drive,
+   plus the production-build console check that milestone 2 left open.
 
 ## Decisions waiting for Akanji
 
@@ -298,3 +339,16 @@ CI failure locally by deleting every `dist`, `.turbo` and `.next` directory firs
   actions publish Node 24 releases.
 - **Regulatory.** Holding third-party funds in Nigeria may need CBN approval; the NDPA 2023 applies
   to ID and BVN handling. Documented openly; this build runs on sandbox keys only (design doc §10).
+
+- **Attribute search is not full-text search yet.** Free-text fields are deliberately not turned
+  into filters (an exact-match trap that matches nothing); the tsvector and trigram indexes the
+  design doc calls for are milestone 7's work, alongside the pages that need them.
+- **Sensitive attributes are masked but not yet encrypted at rest.** `sensitive: true` is honoured
+  everywhere a value is displayed (`specTable`, `cardSummary`), and `sensitiveKeys()` names the
+  columns the storage layer must encrypt — that encryption lands with the verification tiers in
+  milestone 7, which is when real identifiers first arrive.
+- **Numeric and date attribute filters cannot use the GIN index.** Containment (`@>`) can; range
+  comparisons fall back to a scan guarded by `jsonb_typeof`. Fine at demo scale, worth a per-field
+  expression index if a category page gets slow. Measure in milestone 11 before adding one.
+- **A schema can be valid and still unwise.** Validation catches what is wrong, not what is silly;
+  the admin console in milestone 9 should preview the generated form before publishing.

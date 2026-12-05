@@ -88,21 +88,22 @@ nearer the user. See `docs/adr/0002-single-region-london.md`.
 
 ### Workspace layout
 
-| Path                  | What it is                                                                                                                                                   |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `apps/web`            | Next.js 16 App Router. Server-rendered lot and category pages for SEO, Socket.IO client for live bidding, installable PWA. Port **3001**.                    |
-| `apps/api`            | Fastify 5 + Socket.IO 4. HTTP API and the real-time layer. Port **4000**.                                                                                    |
-| `apps/worker`         | BullMQ: lot closing, the stuck-lot sweeper, bid persistence, settlement, notifications, demo bots.                                                           |
-| `packages/shared`     | Types, zod schemas, money (integer kobo), time and clocks, ids. No I/O.                                                                                      |
-| `packages/bid-engine` | **Pure** bidding logic. No Redis, no database, no `Date.now()`. The reference model the Lua script is tested against.                                        |
-| `packages/db`         | Drizzle schema, migrations and every query the bidding path makes. Postgres is the source of truth.                                                          |
-| `packages/live`       | The real-time path: the Lua scripts (`src/lua`), the script runner, the Redis read path, the per-lot event stream, closing, and the public broadcast shapes. |
-| `packages/payments`   | The `PaymentGateway` interface. Implemented with naija-pay in milestone 8.                                                                                   |
-| `load-tests/`         | k6 scripts (run as a Docker container, not an npm package).                                                                                                  |
-| `infra/`              | Docker Compose for local Postgres + Redis, and the Redis config.                                                                                             |
-| `docs/`               | Design doc, PROGRESS, ADRs, RUNBOOK (milestone 10).                                                                                                          |
+| Path                  | What it is                                                                                                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/web`            | Next.js 16 App Router. Server-rendered lot and category pages for SEO, Socket.IO client for live bidding, installable PWA. Port **3001**.                                                                    |
+| `apps/api`            | Fastify 5 + Socket.IO 4. HTTP API and the real-time layer. Port **4000**.                                                                                                                                    |
+| `apps/worker`         | BullMQ: lot closing, the stuck-lot sweeper, bid persistence, settlement, notifications, demo bots.                                                                                                           |
+| `packages/shared`     | Types, zod schemas, money (integer kobo), time and clocks, ids. No I/O.                                                                                                                                      |
+| `packages/bid-engine` | **Pure** bidding logic. No Redis, no database, no `Date.now()`. The reference model the Lua script is tested against.                                                                                        |
+| `packages/categories` | The category engine. Schema documents and auction rules as **data**: the attribute validator, the seller's form, the spec table, the card summary and the filters are all generated from one document. Pure. |
+| `packages/db`         | Drizzle schema, migrations and every query the bidding path makes. Postgres is the source of truth.                                                                                                          |
+| `packages/live`       | The real-time path: the Lua scripts (`src/lua`), the script runner, the Redis read path, the per-lot event stream, closing, and the public broadcast shapes.                                                 |
+| `packages/payments`   | The `PaymentGateway` interface. Implemented with naija-pay in milestone 8.                                                                                                                                   |
+| `load-tests/`         | k6 scripts (run as a Docker container, not an npm package).                                                                                                                                                  |
+| `infra/`              | Docker Compose for local Postgres + Redis, and the Redis config.                                                                                                                                             |
+| `docs/`               | Design doc, PROGRESS, ADRs, RUNBOOK (milestone 10).                                                                                                                                                          |
 
-### The three ideas that matter
+### The ideas that matter
 
 1. **Redis Lua is the serialisation point; Postgres is the truth.** All of a lot's
    live state sits under one hash-tagged key `{lot:<id>}` and is mutated only by
@@ -120,6 +121,12 @@ nearer the user. See `docs/adr/0002-single-region-london.md`.
    BullMQ job, the job re-reading the database end time, an atomic
    compare-and-set in Lua, and a unique constraint on `lot_closures.lot_id`. Plus
    a sweeper every 30 seconds for anything missed. Design doc §8.5.
+
+5. **Categories are data, not code.** A category's fields and its auction rules
+   live in JSONB, written by staff. Nothing in the codebase names a category, a
+   published schema version is immutable, and unknown attribute keys are
+   refused. Proved by an integration test that adds a category named nowhere
+   else in the repository. ADR-0010.
 
 ### Service targets
 

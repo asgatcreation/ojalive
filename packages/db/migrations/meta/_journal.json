@@ -8,6 +8,13 @@
       "when": 1795101955605,
       "tag": "0000_bidding_slice",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795196692413,
+      "tag": "0001_category_engine",
+      "breakpoints": true
     }
   ]
 }

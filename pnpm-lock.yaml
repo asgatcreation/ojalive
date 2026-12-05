@@ -363,11 +363,33 @@ importers:
         specifier: 4.10.2
         version: 4.10.2
 
+  packages/categories:
+    dependencies:
+      '@ojalive/bid-engine':
+        specifier: workspace:*
+        version: link:../bid-engine
+      '@ojalive/shared':
+        specifier: workspace:*
+        version: link:../shared
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.6
+        version: 26.6.6
+      fast-check:
+        specifier: 4.10.2
+        version: 4.10.2
+
   packages/db:
     dependencies:
       '@ojalive/bid-engine':
         specifier: workspace:*
         version: link:../bid-engine
+      '@ojalive/categories':
+        specifier: workspace:*
+        version: link:../categories
       '@ojalive/shared':
         specifier: workspace:*
         version: link:../shared

@@ -10,3 +10,6 @@ export * from './schema.js';
 export * from './client.js';
 export * from './mapping.js';
 export * from './repository.js';
+export * from './categories.js';
+export * from './seed/categories.js';
+export * from './seed/launch-categories.js';

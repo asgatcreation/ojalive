@@ -3,9 +3,9 @@ import { formatNaira, naira } from '@ojalive/shared';
 const milestones = [
   { n: 1, name: 'Design & plan', done: true },
   { n: 2, name: 'Monorepo, CI, licence, Docker', done: true },
-  { n: 3, name: 'Pure bid engine + property tests', done: false },
-  { n: 4, name: 'Atomic bid acceptance + exactly-once closing', done: false },
-  { n: 5, name: 'Socket.IO layer, resync, clock sync', done: false },
+  { n: 3, name: 'Pure bid engine + property tests', done: true },
+  { n: 4, name: 'Atomic bid acceptance + exactly-once closing', done: true },
+  { n: 5, name: 'Socket.IO layer, resync, clock sync', done: true },
   { n: 6, name: 'Flexible category engine', done: false },
   { n: 7, name: 'Public site & live bidding UI', done: false },
   { n: 8, name: 'Deposits, settlement, ledger', done: false },
