@@ -23,7 +23,9 @@ one lot, idempotency, exactly-once closing, recovery from losing Redis entirely,
 across two API instances, and the whole category engine against real Postgres. Local Postgres 18.6
 and Redis 8.10.3 come up healthy with the settings the bid engine depends on. The holding page was
 checked in the browser at phone and desktop widths in light and dark, with no console errors.
-Repository: https://github.com/asgatcreation/ojalive
+**GitHub Actions run #15 on commit `f8fc900` passed all four jobs**: verify (51 s), integration
+tests against real Postgres, Redis and Lua (58 s), secret scanning (8 s) and dependency audit
+(28 s). Repository: https://github.com/asgatcreation/ojalive
 
 ## Done
 
