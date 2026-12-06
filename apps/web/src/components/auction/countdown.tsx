@@ -18,7 +18,9 @@ import { formatCountdown } from '@ojalive/shared';
  *    render agree exactly. Ticking only starts after mount.
  * 3. **Inside the soft-close window it changes colour and says so**, because
  *    "this lot will extend if you bid" is the single most useful thing a bidder
- *    can know in the last two minutes.
+ *    can know in the last two minutes. The sentence is only spelled out at the
+ *    large size: on a card in a grid the colour alone carries it, and the extra
+ *    line would push every other card's price out of line.
  */
 export function Countdown({
   endsAtMillis,
@@ -55,12 +57,14 @@ export function Countdown({
   return (
     <div className="flex flex-col gap-1">
       <span
-        className={`oja-numeric font-display font-bold ${size === 'large' ? 'text-4xl' : 'text-lg'}`}
+        className={`oja-numeric font-bold tabular-nums ${
+          size === 'large' ? 'text-4xl tracking-tight sm:text-5xl' : 'text-lg'
+        }`}
         style={{ color: colour }}
       >
         {formatCountdown(remaining)}
       </span>
-      {closing ? (
+      {closing && size === 'large' ? (
         <span className="text-xs font-semibold" style={{ color: 'var(--urgent)' }}>
           A bid now extends the lot
         </span>

@@ -27,6 +27,7 @@ export function BidPanel({
   youLead = false,
   signedIn = true,
   tierAllows = true,
+  showCurrentBid = true,
 }: {
   priceKobo: bigint;
   minimumKobo: bigint;
@@ -38,6 +39,12 @@ export function BidPanel({
   signedIn?: boolean;
   /** Verification tier covers this lot's value. Tier 0 can browse, not bid. */
   tierAllows?: boolean;
+  /**
+   * False where the page already shows the price in its own band, as the lot
+   * page does. One price per screen: two of the same figure at two sizes makes
+   * a reader check whether they are the same number.
+   */
+  showCurrentBid?: boolean;
 }) {
   const [maximum, setMaximum] = useState('');
 
@@ -57,10 +64,14 @@ export function BidPanel({
             className="text-xs font-semibold tracking-widest uppercase"
             style={{ color: 'var(--muted)' }}
           >
-            Current bid
+            {showCurrentBid ? 'Current bid' : 'Minimum next bid'}
           </p>
-          <p className="oja-numeric font-display mt-1 text-4xl font-bold tracking-tight">
-            {formatNaira(priceKobo)}
+          <p
+            className={`oja-numeric mt-1 font-extrabold tracking-tight ${
+              showCurrentBid ? 'text-4xl' : 'text-2xl'
+            }`}
+          >
+            {formatNaira(showCurrentBid ? priceKobo : minimumKobo)}
           </p>
           <p className="mt-1 text-sm" style={{ color: 'var(--muted)' }}>
             {bidCount === 0

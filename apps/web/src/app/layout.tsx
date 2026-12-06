@@ -31,6 +31,28 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-NG">
+      <head>
+        {/*
+          The two subsets that almost every page needs are preloaded by hand.
+          `font-display: swap` means text appears immediately either way, but on
+          a 4G connection the swap is visible, and a price that reflows after the
+          page has settled looks like the price changed.
+        */}
+        <link
+          rel="preload"
+          href="/fonts/inter-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/fonts/fraunces-latin.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body className="min-h-dvh antialiased">{children}</body>
     </html>
   );

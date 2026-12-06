@@ -116,9 +116,14 @@ export function Button({
   );
 }
 
+/**
+ * A heading with an optional note beside it. The note sits beside the heading
+ * on a wide screen and under it on a phone: side by side at 375px, a
+ * three-word heading wraps to three lines.
+ */
 export function SectionHeading({ children, hint }: { children: ReactNode; hint?: string }) {
   return (
-    <div className="mb-4 flex items-baseline justify-between gap-4">
+    <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
       <h2 className="font-display text-xl font-bold tracking-tight">{children}</h2>
       {hint === undefined ? null : (
         <p className="text-sm" style={{ color: 'var(--muted)' }}>

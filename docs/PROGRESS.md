@@ -245,8 +245,32 @@ CI failure locally by deleting every `dist`, `.turbo` and `.next` directory firs
   become milliseconds, and amounts become `bigint` kobo as they leave `packages/categories`. JSONB
   cannot hold a `bigint`, so a lot's stored rules keep amounts as strings (`StoredLotRules`).
 
+## Milestone 7, slice 1 — the visual direction (done)
+
+`/design` renders the three public screens whole — home, a category, a lot —
+using the components the real pages will use. It is `noindex` and rendered per
+request so the countdowns are always live.
+
+- **The site has a voice now.** Fraunces for headlines and the wordmark, Inter
+  for everything else and for every figure, both self-hosted with `latin` and
+  `latin-ext` subsets. The first cut had `--font-display: var(--font-display)`,
+  a variable defined in terms of itself, so nothing had ever been set in a
+  display face at all. ADR-0011.
+- **Chrome is part of the direction.** `SiteHeader`, `SiteFooter` and
+  `Wordmark` are real components, shown inside each screen, so the screens read
+  as pages rather than as fragments in a card.
+- **One price per screen.** The lot page carries the price and the countdown in
+  a band under the title, so `BidPanel` takes `showCurrentBid={false}` there and
+  shows the minimum next bid instead. Two copies of the same figure at two
+  sizes makes a reader stop and compare them.
+- **The spec table sits below the bid panel on a phone** and beside it on a wide
+  screen, through grid placement rather than a duplicated block.
+- Verified at 1280x900 and 375x812, light and dark, no console errors;
+  `pnpm verify` green.
+
 ## Next (milestone 7 — the public site and live bidding UI)
 
+0. ~~**The visual direction**, shown before the full build~~ — done, above.
 1. **Authentication and verification tiers** — the bid endpoint cannot exist before an authenticated
    caller does. `better-auth` is the lean; the decision is made properly here.
 2. **The bid endpoint**, over sockets and REST, with the idempotency key the engine already expects.
