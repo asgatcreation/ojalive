@@ -268,11 +268,45 @@ request so the countdowns are always live.
 - Verified at 1280x900 and 375x812, light and dark, no console errors;
   `pnpm verify` green.
 
+## Milestone 7, slice 2 — auth and verification tiers (done)
+
+A bidder can create an account, verify a Nigerian mobile number and earn a
+bidding limit. 41 new unit tests and 16 new integration tests against real
+Postgres; `pnpm verify` green and the whole integration suite green (66 tests,
+9 files).
+
+- **One identity table.** `better-auth` 1.7.29 is mapped onto our own `users`
+  table rather than creating a second one, because `bid_events.user_id` and
+  friends already point at it. Expand-only migration `0002`: four columns on
+  `users`, plus `sessions`, `accounts`, `verifications` and
+  `user_verifications`. ADR-0012.
+- **Auth runs in the web app; the API reads the same session.** `/api/auth/*`
+  is a Next route handler, so the cookie is first-party. The Fastify API and
+  the socket handshake will call `getSession` from `@ojalive/auth` against the
+  same database — a row lookup, not a second HTTP hop. Sockets get a
+  short-lived token instead, in the next slice.
+- **The tier rule is pure.** `mayBid(standing, amount)` in `@ojalive/shared`
+  has no database and no clock, so the page that greys out a bid button, the
+  REST endpoint and the socket handler cannot disagree. Tier 0 browses, tier 1
+  (phone) bids to ₦500,000 a lot, tier 2 (ID) to ₦10,000,000, tier 3 (BVN)
+  without a limit.
+- **A tier and its evidence are written together,** in one transaction, and a
+  tier never falls by recording a lesser check. Lowering one is a separate
+  function with its own audit row.
+- **ID and BVN payloads are encrypted** with AES-256-GCM before they reach
+  Postgres. The key object refuses to stringify itself, so it cannot end up in
+  a log line.
+- **Phone OTP has no SMS provider yet.** `SMS_PROVIDER=console` writes the code
+  to the server log, masks all but the last three digits of the number, and
+  **refuses to run under `NODE_ENV=production`**. Termii is Akanji's to set up.
+- Verified in the browser at 1280x900 and 375x812, light and dark: sign up,
+  verify a phone with a code read from the log, and watch the limit appear on
+  the account page. No console errors.
+
 ## Next (milestone 7 — the public site and live bidding UI)
 
 0. ~~**The visual direction**, shown before the full build~~ — done, above.
-1. **Authentication and verification tiers** — the bid endpoint cannot exist before an authenticated
-   caller does. `better-auth` is the lean; the decision is made properly here.
+1. ~~**Authentication and verification tiers**~~ — done, above. ADR-0012.
 2. **The bid endpoint**, over sockets and REST, with the idempotency key the engine already expects.
 3. **Lot and category pages, server-rendered for SEO**, built from `formModel`, `specTable`,
    `cardSummary` and `filterModel` — no per-category code.

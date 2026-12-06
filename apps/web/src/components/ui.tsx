@@ -84,12 +84,15 @@ export function Button({
   type = 'button',
   full = false,
   disabled = false,
+  onClick,
 }: {
   children: ReactNode;
   variant?: ButtonVariant;
   type?: 'button' | 'submit';
   full?: boolean;
   disabled?: boolean;
+  /** Only a client component may pass this; a server page leaves it out. */
+  onClick?: () => void;
 }) {
   const base =
     'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50';
@@ -108,6 +111,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled}
+      onClick={onClick}
       className={`${base} ${full ? 'w-full' : ''}`}
       style={style}
     >

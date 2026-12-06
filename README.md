@@ -131,6 +131,16 @@ schema, validates lots against it, renders its specification table with the seri
 and finds lots through real SQL using filters the schema itself declared.
 → [ADR-0010](docs/adr/0010-category-schemas-are-data.md)
 
+**Identity and trust**
+Email and password, plus a phone OTP that is the verification most Nigerian bidders will use ·
+sessions that double as a device list · four verification tiers, each with its own bidding limit —
+browse, phone, ID document, BVN · one pure function answers "may this bidder commit this much on
+this lot", so the page, the REST endpoint and the socket handler cannot disagree · a tier and the
+evidence for it are written in the same transaction, and a tier never falls by recording a lesser
+check · ID and BVN payloads encrypted with AES-256-GCM before they reach Postgres and masked
+everywhere they are shown.
+→ [ADR-0012](docs/adr/0012-one-identity-table-auth-in-the-web-app.md)
+
 **Settlement**
 Deposits · invoices with buyer's premium and VAT · payments via card, bank transfer and USSD ·
 webhooks verified and then re-checked against the provider's API · idempotent webhook processing with
@@ -180,6 +190,7 @@ Lagos edge in front for the assets, is the only layout that can hit p95 under 15
 | [`packages/categories`](packages/categories) | The category engine: schemas and auction rules as data. Validators, forms, spec tables and filters, all generated.     |
 | [`packages/db`](packages/db)                 | Drizzle schema, migrations and every query the bidding and category paths make. Postgres is the source of truth.       |
 | [`packages/live`](packages/live)             | The real-time path: the Lua scripts, the per-lot event stream, closing, and the public broadcast shapes.               |
+| [`packages/auth`](packages/auth)             | Identity, sessions and verification tiers. Server-only: `better-auth` on our own `users` table, and field encryption.  |
 | [`packages/payments`](packages/payments)     | The `PaymentGateway` interface, implemented with [naija-pay](https://github.com/asgatcreation/naija-pay).              |
 | [`load-tests/`](load-tests)                  | k6 scripts for the load and race tests.                                                                                |
 | [`infra/`](infra)                            | Docker Compose for local Postgres and Redis, and the Redis configuration.                                              |
@@ -209,6 +220,7 @@ How each is measured, in detail: [design document §5](docs/MILESTONE-1-DESIGN.m
 | Worker           | BullMQ, ioredis                                                                    | 6.5.3 / 6.0.0                    |
 | Database         | PostgreSQL (Neon), Drizzle ORM                                                     | 18.6 / 0.45.4                    |
 | Cache & hot path | Redis with Lua scripts and Streams                                                 | 8.10.3                           |
+| Auth             | better-auth, mapped onto our own `users` table                                     | 1.7.29                           |
 | Validation       | zod, at every boundary                                                             | 4.6.7                            |
 | Tests            | Vitest, fast-check, Testcontainers, Playwright, k6                                 | 5.0.5 / 4.10.2 / 12.2.1 / 1.64.1 |
 | Observability    | Sentry, pino, prom-client                                                          | 11.10.0 / 10.4.0 / 15.1.3        |

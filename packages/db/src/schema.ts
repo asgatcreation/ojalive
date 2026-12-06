@@ -43,18 +43,153 @@ export const users = pgTable(
     displayName: text('display_name').notNull(),
     email: text('email'),
     phone: text('phone'),
+    /**
+     * Never written by us. `better-auth` stores a credential as a row in
+     * `accounts` with `provider_id = 'credential'`, which is where its hashing
+     * and its rotation live. The column stays because milestone 4's seeded bots
+     * predate auth and because dropping a column is the contract half of
+     * expand-then-contract; it is dropped once nothing reads it.
+     */
     passwordHash: text('password_hash'),
     isBot: boolean('is_bot').notNull().default(false),
     ageConfirmedAt: timestamp('age_confirmed_at', { withTimezone: true }),
     /** 0 browse, 1 phone OTP, 2 ID document, 3 BVN. Drives the bid limit. */
     verificationTier: smallint('verification_tier').notNull().default(0),
     status: userStatus('status').notNull().default('active'),
+    /* --- the columns `better-auth` needs on its `user` model --- */
+    emailVerified: boolean('email_verified').notNull().default(false),
+    phoneVerified: boolean('phone_verified').notNull().default(false),
+    image: text('image'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt,
   },
   (table) => [
     uniqueIndex('users_email_key').on(table.email),
     uniqueIndex('users_phone_key').on(table.phone),
   ],
+);
+
+/*
+ * ---------------------------------------------------------------------------
+ * Auth (design doc §6.1, ADR-0012)
+ *
+ * These three tables are `better-auth`'s, mapped onto our own naming: plural
+ * table names, snake_case columns, `uuid` keys. They are declared here rather
+ * than generated into a second file so that one migration history covers the
+ * whole database and `users` keeps the foreign keys that `bid_events`,
+ * `lot_state` and `lots` already point at. ADR-0012 explains why a bidder's
+ * identity is not allowed to live in a second table.
+ * ---------------------------------------------------------------------------
+ */
+
+/**
+ * A signed-in session. Also the device list a bidder can review and revoke: a
+ * session carries the address and user agent it was created from.
+ */
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The opaque value in the cookie. Never logged. */
+    token: text('token').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex('sessions_token_key').on(table.token),
+    index('sessions_user_idx').on(table.userId),
+  ],
+);
+
+/**
+ * One row per way of signing in: a password (`provider_id = 'credential'`), or
+ * an OAuth provider later. A user may have several.
+ */
+export const accounts = pgTable(
+  'accounts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    accountId: text('account_id').notNull(),
+    providerId: text('provider_id').notNull(),
+    accessToken: text('access_token'),
+    refreshToken: text('refresh_token'),
+    idToken: text('id_token'),
+    accessTokenExpiresAt: timestamp('access_token_expires_at', { withTimezone: true }),
+    refreshTokenExpiresAt: timestamp('refresh_token_expires_at', { withTimezone: true }),
+    scope: text('scope'),
+    /** The password hash, for the credential provider. Never logged. */
+    password: text('password'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt,
+  },
+  (table) => [
+    uniqueIndex('accounts_provider_account_key').on(table.providerId, table.accountId),
+    index('accounts_user_idx').on(table.userId),
+  ],
+);
+
+/**
+ * Short-lived one-time values: the phone OTP, e-mail verification, a password
+ * reset. Rows expire and are swept; nothing here is durable.
+ */
+export const verifications = pgTable(
+  'verifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    identifier: text('identifier').notNull(),
+    value: text('value').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt,
+  },
+  (table) => [index('verifications_identifier_idx').on(table.identifier)],
+);
+
+export const verificationKind = pgEnum('verification_kind', ['phone_otp', 'id_document', 'bvn']);
+export const verificationStatus = pgEnum('verification_status', [
+  'pending',
+  'approved',
+  'rejected',
+  'expired',
+]);
+
+/**
+ * The audit trail behind a bidder's tier: one row per attempt, approved or not.
+ *
+ * `users.verification_tier` is the fast answer the bid path reads; this table
+ * is why it says what it says. They are written in the same transaction.
+ *
+ * `payload_encrypted` holds an ID document reference or a BVN, encrypted with
+ * AES-256-GCM before it ever reaches Postgres (`@ojalive/auth`'s `encryption`).
+ * The NDPA 2023 governs this data, and a staff member reviewing a queue has no
+ * business reading a raw BVN out of a database client.
+ */
+export const userVerifications = pgTable(
+  'user_verifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    kind: verificationKind('kind').notNull(),
+    status: verificationStatus('status').notNull().default('pending'),
+    /** The provider's own reference, for a check we did not perform ourselves. */
+    providerRef: text('provider_ref'),
+    payloadEncrypted: text('payload_encrypted'),
+    reviewedBy: uuid('reviewed_by').references(() => users.id, { onDelete: 'restrict' }),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    createdAt,
+  },
+  (table) => [index('user_verifications_user_idx').on(table.userId, table.kind)],
 );
 
 export const saleKind = pgEnum('sale_kind', ['timed', 'live', 'sealed']);
@@ -355,6 +490,9 @@ export type CategoryRow = typeof categories.$inferSelect;
 export type CategorySchemaVersionRow = typeof categorySchemaVersions.$inferSelect;
 export type CategoryRulesRow = typeof categoryRules.$inferSelect;
 export type UserRow = typeof users.$inferSelect;
+export type SessionRow = typeof sessions.$inferSelect;
+export type AccountRow = typeof accounts.$inferSelect;
+export type UserVerificationRow = typeof userVerifications.$inferSelect;
 export type SaleRow = typeof sales.$inferSelect;
 export type LotRow = typeof lots.$inferSelect;
 export type BidEventRow = typeof bidEvents.$inferSelect;

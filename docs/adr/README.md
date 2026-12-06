@@ -16,3 +16,4 @@ inherit. Format: context, decision, why, alternatives considered, consequences.
 | [0009](0009-deltas-by-tailing-the-stream.md)           | Broadcast deltas by tailing each lot's stream (amends 0006)           | Accepted |
 | [0010](0010-category-schemas-are-data.md)              | Category schemas and rules are data, not code                         | Accepted |
 | [0011](0011-type-and-tokens.md)                        | Self-hosted type, and colour through a semantic token layer           | Accepted |
+| [0012](0012-one-identity-table-auth-in-the-web-app.md) | One identity table; auth in the web app, sessions read by the API     | Accepted |

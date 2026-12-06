@@ -14,6 +14,7 @@ export default defineConfig({
       '@ojalive/categories': fromRoot('./packages/categories/src/index.ts'),
       '@ojalive/payments': fromRoot('./packages/payments/src/index.ts'),
       '@ojalive/db': fromRoot('./packages/db/src/index.ts'),
+      '@ojalive/auth': fromRoot('./packages/auth/src/index.ts'),
       // Test-only, and listed BEFORE the bare package name: Vite matches alias
       // keys as prefixes in order, so '@ojalive/live' would otherwise swallow
       // this one. The harness is deliberately not part of the public surface,
