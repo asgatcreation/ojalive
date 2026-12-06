@@ -26,6 +26,7 @@
       "@ojalive/categories": ["packages/categories/src/index.ts"],
       "@ojalive/payments": ["packages/payments/src/index.ts"],
       "@ojalive/db": ["packages/db/src/index.ts"],
+      "@ojalive/auth": ["packages/auth/src/index.ts"],
       "@ojalive/live": ["packages/live/src/index.ts"],
       "@ojalive/live/int-support": ["packages/live/src/int-support.ts"]
     }
