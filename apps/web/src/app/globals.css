@@ -5,8 +5,17 @@
  *
  * Exciting but trustworthy, with a Nigerian identity: deep green from the flag,
  * a warm market gold for the money and the live state, and an urgent red that
- * only appears when a lot is about to close. Milestone 7 builds the full system
- * on top of these.
+ * only appears when a lot is about to close.
+ *
+ * Two layers, on purpose. The `@theme` block below is the **palette** — raw
+ * colours that never change meaning. Everything after it is **semantic**:
+ * `--accent`, `--live`, `--urgent`. Components only ever use the semantic
+ * layer, which is why dark mode is a handful of re-assignments rather than a
+ * `dark:` class on every element.
+ *
+ * The accent flips from green to gold in dark mode. Deep green on a near-black
+ * background loses its contrast and its confidence; gold keeps both, and gold
+ * is already the money colour.
  */
 @theme {
   --color-oja-green-50: oklch(0.96 0.03 160);
@@ -31,7 +40,26 @@
   --foreground: oklch(0.21 0.02 160);
   --muted: oklch(0.52 0.015 160);
   --surface: oklch(1 0 0);
+  /* A second surface, for things that sit on top of a card. */
+  --surface-sunken: oklch(0.97 0.006 160);
   --border: oklch(0.9 0.01 160);
+
+  --accent: oklch(0.49 0.12 160);
+  --accent-strong: oklch(0.4 0.11 160);
+  --accent-on: oklch(0.99 0.004 160);
+  --accent-wash: oklch(0.96 0.03 160);
+
+  /* Money, and the "this lot is live" state. */
+  --live: oklch(0.63 0.16 75);
+  --live-wash: oklch(0.96 0.04 85);
+
+  /* Only ever for a lot inside its soft-close window. Scarcity, used sparingly. */
+  --urgent: oklch(0.55 0.21 25);
+  --urgent-wash: oklch(0.96 0.03 25);
+
+  --radius: 0.75rem;
+  --radius-lg: 1rem;
+
   color-scheme: light;
 }
 
@@ -41,7 +69,20 @@
     --foreground: oklch(0.96 0.01 160);
     --muted: oklch(0.72 0.015 160);
     --surface: oklch(0.22 0.025 160);
+    --surface-sunken: oklch(0.26 0.025 160);
     --border: oklch(0.31 0.025 160);
+
+    --accent: oklch(0.8 0.15 80);
+    --accent-strong: oklch(0.86 0.13 85);
+    --accent-on: oklch(0.17 0.05 160);
+    --accent-wash: oklch(0.28 0.05 90);
+
+    --live: oklch(0.8 0.15 80);
+    --live-wash: oklch(0.28 0.05 90);
+
+    --urgent: oklch(0.72 0.19 25);
+    --urgent-wash: oklch(0.3 0.08 25);
+
     color-scheme: dark;
   }
 }
@@ -50,6 +91,41 @@ body {
   background: var(--background);
   color: var(--foreground);
   -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Every number that can change while you are looking at it — a price, a
+ * countdown, a bid count — is tabular, so the layout does not jitter once a
+ * second for the whole of a closing lot.
+ */
+.oja-numeric {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+/*
+ * One visible focus ring, defined once. Keyboard users on a bidding site are
+ * not an edge case: the quick-bid buttons are the fastest way to bid.
+ */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* The slow pulse on a live lot's dot. Deliberately slow: this is a status, not an alarm. */
+@keyframes oja-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.oja-pulse {
+  animation: oja-pulse 2s ease-in-out infinite;
 }
 
 /* Respect the preference of anyone who has asked for less motion. */

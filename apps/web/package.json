@@ -9,6 +9,8 @@
     "clean": "rm -rf .next"
   },
   "dependencies": {
+    "@ojalive/bid-engine": "workspace:*",
+    "@ojalive/categories": "workspace:*",
     "@ojalive/shared": "workspace:*",
     "@sentry/nextjs": "11.10.0",
     "next": "16.4.3",

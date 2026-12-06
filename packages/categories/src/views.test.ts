@@ -82,6 +82,8 @@ describe('specTable', () => {
     const rows = specTable(sampleDocument(), sampleAttributes).flatMap((group) => group.rows);
     const by = (key: string): string | undefined => rows.find((row) => row.key === key)?.value;
     expect(by('mileage')).toBe('128,400');
+    // A year is a label, not a quantity: the schema says so with `grouped`.
+    expect(by('year')).toBe('2016');
     expect(by('customs_papers')).toBe('Yes');
     expect(by('features')).toBe('Leather seats, Sunroof');
   });

@@ -20,6 +20,7 @@ describe('parseSchemaDocument', () => {
       'model',
       'vin',
       'mileage',
+      'year',
       'customs_papers',
       'first_registered',
       'features',

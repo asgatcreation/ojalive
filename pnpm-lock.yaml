@@ -277,6 +277,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@ojalive/bid-engine':
+        specifier: workspace:*
+        version: link:../../packages/bid-engine
+      '@ojalive/categories':
+        specifier: workspace:*
+        version: link:../../packages/categories
       '@ojalive/shared':
         specifier: workspace:*
         version: link:../../packages/shared

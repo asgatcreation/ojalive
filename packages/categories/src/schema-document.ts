@@ -115,6 +115,13 @@ const numberField = z.object({
   ...commonFields,
   type: z.literal('number'),
   unit: z.enum(UNITS).optional(),
+  /**
+   * Thousands separators. True for almost everything — 128400 km is unreadable
+   * — and false for the numbers that are really labels: a year is 2016, never
+   * 2,016. The schema says which, because only the person who wrote the field
+   * knows what the number means.
+   */
+  grouped: z.boolean().default(true),
   validation: z.object({
     min: z.number().optional(),
     max: z.number().optional(),

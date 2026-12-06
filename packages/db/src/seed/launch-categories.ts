@@ -108,6 +108,7 @@ const vehicles: LaunchCategory = {
         showOnCard: true,
         filterable: true,
         filterStyle: 'range',
+        grouped: false,
         validation: { min: 1960, max: 2027, integer: true },
       },
       {
@@ -711,6 +712,7 @@ const art: LaunchCategory = {
         showOnCard: true,
         filterable: true,
         filterStyle: 'range',
+        grouped: false,
         validation: { min: 1500, max: 2027, integer: true },
       },
       {

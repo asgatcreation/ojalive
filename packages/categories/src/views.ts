@@ -111,7 +111,10 @@ function display(field: CategoryField, value: unknown): string | null {
     const chosen = value.filter((item): item is string => typeof item === 'string');
     return chosen.length === 0 ? null : chosen.join(', ');
   }
-  if (typeof value === 'number') return value.toLocaleString('en-NG');
+  if (typeof value === 'number') {
+    const grouped = field.type === 'number' ? field.grouped : true;
+    return grouped ? value.toLocaleString('en-NG') : String(value);
+  }
   if (typeof value !== 'string') return null;
   if (value === '') return null;
   // A sensitive value is masked here, where everything that shows a lot passes

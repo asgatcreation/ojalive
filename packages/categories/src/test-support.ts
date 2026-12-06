@@ -56,6 +56,14 @@ export const sampleSchema = {
       validation: { min: 0, max: 1_000_000, integer: true },
     },
     {
+      key: 'year',
+      label: 'Year',
+      group: 'condition',
+      type: 'number',
+      grouped: false,
+      validation: { min: 1980, max: 2030, integer: true },
+    },
+    {
       key: 'customs_papers',
       label: 'Customs papers',
       group: 'condition',
@@ -99,6 +107,7 @@ export const sampleAttributes = {
   model: 'Corolla',
   vin: 'JTDBR32E030123456',
   mileage: 128_400,
+  year: 2016,
   customs_papers: true,
   first_registered: '2014-03-01',
   features: ['Leather seats', 'Sunroof'],
