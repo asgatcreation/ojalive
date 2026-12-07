@@ -141,6 +141,18 @@ check · ID and BVN payloads encrypted with AES-256-GCM before they reach Postgr
 everywhere they are shown.
 → [ADR-0012](docs/adr/0012-one-identity-table-auth-in-the-web-app.md)
 
+**Placing a bid**
+Over a socket or over plain HTTP, both running the same code so neither can
+grow a rule the other lacks · the browser presents a ten-minute signed token
+rather than a cookie, because a WebSocket handshake to another origin carries
+no cookie at all · the token proves only _who_, so a tier change or a
+suspension takes effect on a connection that is already open · the bidder's
+standing is cached in Redis for thirty seconds, keeping a bid to one round trip
+while a suspension still bites within seconds · the socket payload carries no
+user id, so there is nothing to spoof · acknowledgements return the new price
+and whether you lead, never any maximum and never the reserve.
+→ [ADR-0013](docs/adr/0013-bid-tokens-and-the-standing-cache.md)
+
 **Settlement**
 Deposits · invoices with buyer's premium and VAT · payments via card, bank transfer and USSD ·
 webhooks verified and then re-checked against the provider's API · idempotent webhook processing with

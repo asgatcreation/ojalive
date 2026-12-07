@@ -1,6 +1,6 @@
 # ADR-0012: One identity table, and auth mounted in the web app
 
-**Status:** accepted
+**Status:** accepted, part 2 amended by [ADR-0013](0013-bid-tokens-and-the-standing-cache.md)
 **Date:** 2026-12-06
 **Milestone:** 7 (the public site)
 
@@ -54,6 +54,15 @@ Sockets are the exception, because a socket connects to another origin and will
 not carry the cookie. They get a short-lived token minted by the web server —
 which is what design doc §3.4 anticipated — and that arrives with the bid
 endpoint in the next slice.
+
+> **Amended by ADR-0013.** "The API reads the same session" was half an answer:
+> a cookie scoped to the web app's origin is not sent to the API's origin
+> either, so REST had the same problem as the socket and not a smaller one. The
+> short-lived token below turned out to be the mechanism for **both**, and the
+> API never looks at a cookie at all. What survives from this decision is the
+> part that mattered: the API resolves identity against the same Postgres
+> rather than calling the web app, and a suspension takes effect without
+> waiting for a token to expire.
 
 ### 3. The tier rule is pure, and lives in `@ojalive/shared`
 

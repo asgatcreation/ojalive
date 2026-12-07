@@ -40,6 +40,16 @@ export interface AuthOptions {
   readonly sms: SmsSender;
   /** Trusted origins for CORS and cookie checks, beyond `baseUrl`. */
   readonly trustedOrigins?: readonly string[];
+  /**
+   * Called after a verification raises somebody's tier.
+   *
+   * The bid path reads a bidder's standing from a thirty-second Redis cache,
+   * so without this a bidder who has just verified their phone would be told
+   * to verify their phone for another half minute. The cache expires on its
+   * own either way; this is the difference between working and feeling
+   * broken.
+   */
+  readonly onTierChanged?: (userId: string) => Promise<void> | void;
 }
 
 /**
@@ -149,10 +159,11 @@ export function createAuth(options: AuthOptions) {
          * leaves the same evidence behind.
          */
         callbackOnVerification: async ({ user }) => {
-          await grantTier(db, options.encryptionKey, {
+          const result = await grantTier(db, options.encryptionKey, {
             userId: user.id,
             kind: 'phone_otp',
           });
+          if (result.raised) await options.onTierChanged?.(user.id);
         },
       }),
     ],

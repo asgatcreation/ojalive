@@ -15,6 +15,11 @@ const webEnvSchema = baseEnvSchema.extend({
   API_PUBLIC_URL: z.string().url().default('http://localhost:4000'),
   /** Signs session cookies. Rotating it signs everybody out, by design. */
   AUTH_SECRET: z.string().min(32, 'AUTH_SECRET must be at least 32 characters'),
+  /**
+   * Signs the short-lived bid tokens the API and the socket server verify
+   * (ADR-0013). The API must hold the same value.
+   */
+  SOCKET_TOKEN_SECRET: z.string().min(32, 'SOCKET_TOKEN_SECRET must be at least 32 characters'),
   /** 64 hex characters. Encrypts ID and BVN payloads at rest. */
   FIELD_ENCRYPTION_KEY: z
     .string()

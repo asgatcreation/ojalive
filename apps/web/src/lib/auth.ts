@@ -15,8 +15,10 @@ import {
   type Auth,
   type SmsSender,
 } from '@ojalive/auth';
+import { forgetStanding } from '@ojalive/auth';
 import { createDb, type DbHandle } from '@ojalive/db';
 import { webEnv } from './env';
+import { redis } from './redis';
 
 let dbHandle: DbHandle | null = null;
 let authInstance: Auth | null = null;
@@ -69,6 +71,9 @@ export function auth(): Auth {
     // The API and the socket server share the session, so their origin must be
     // trusted for the cookie checks better-auth makes on state-changing calls.
     trustedOrigins: [env.API_PUBLIC_URL],
+    onTierChanged: async (userId) => {
+      await forgetStanding(redis(), userId);
+    },
   });
   return authInstance;
 }

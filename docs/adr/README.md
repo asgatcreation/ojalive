@@ -17,3 +17,4 @@ inherit. Format: context, decision, why, alternatives considered, consequences.
 | [0010](0010-category-schemas-are-data.md)              | Category schemas and rules are data, not code                         | Accepted |
 | [0011](0011-type-and-tokens.md)                        | Self-hosted type, and colour through a semantic token layer           | Accepted |
 | [0012](0012-one-identity-table-auth-in-the-web-app.md) | One identity table; auth in the web app, sessions read by the API     | Accepted |
+| [0013](0013-bid-tokens-and-the-standing-cache.md)      | Short-lived bid tokens, and a 30-second standing cache (amends 0012)  | Accepted |

@@ -29,6 +29,7 @@ import {
   type PublicLotSnapshot,
 } from '@ojalive/live';
 import {
+  bidPayloadSchema,
   CLIENT_EVENTS,
   lotRoom,
   resyncPayloadSchema,
@@ -36,10 +37,13 @@ import {
   timePayloadSchema,
   unwatchPayloadSchema,
   watchPayloadSchema,
+  type BidReply,
   type ResyncReply,
   type TimeReply,
 } from './protocol.js';
 import { TailerRegistry } from './tailer.js';
+import { bidderFromToken, type AuthDeps } from '../auth.js';
+import { placeBidForBidder } from '../routes/bids.js';
 
 export interface RealtimeOptions {
   readonly httpServer: HttpServer;
@@ -49,6 +53,12 @@ export interface RealtimeOptions {
   readonly corsOrigins: readonly string[];
   /** How often watcher counts are recalculated and sent. */
   readonly presenceIntervalMillis?: number;
+  /**
+   * How a handshake token becomes a bidder. Omitted in a test that only cares
+   * about watching; without it, bidding over a socket is refused outright
+   * rather than silently allowed.
+   */
+  readonly auth?: AuthDeps;
   readonly onBidAcknowledged?: (lotId: string, seq: number) => void;
 }
 
@@ -136,6 +146,21 @@ export function createRealtime(options: RealtimeOptions): Realtime {
     logger.debug({ socketId: socket.id }, 'socket connected');
     const watching = new Set<string>();
 
+    /*
+     * The token the client presented at the handshake. A client cannot change
+     * it without reconnecting, and no payload below carries a user id, so this
+     * is the only thing on the socket that says who is bidding.
+     *
+     * It is resolved afresh for every bid rather than once per connection. A
+     * connection can stay open for hours, and in that time a tier can rise, a
+     * session can be signed out and an account can be suspended — so the
+     * answer has to be current. It is cheap: the signature check is pure
+     * arithmetic and the standing behind it is a Redis read, cached for thirty
+     * seconds.
+     */
+    const token: unknown = socket.handshake.auth['token'];
+    const handshakeToken = typeof token === 'string' ? token : null;
+
     socket.on(CLIENT_EVENTS.watch, (raw: unknown, ack?: (reply: unknown) => void) => {
       void (async () => {
         const parsed = watchPayloadSchema.safeParse(raw);
@@ -199,6 +224,41 @@ export function createRealtime(options: RealtimeOptions): Realtime {
 
         const missed = await readAfterSeq(redis, lotId, fromSeq);
         ack?.({ kind: 'deltas', events: missed.map(toPublicEvent) });
+      })();
+    });
+
+    socket.on(CLIENT_EVENTS.bid, (raw: unknown, ack?: (reply: BidReply) => void) => {
+      void (async () => {
+        const parsed = bidPayloadSchema.safeParse(raw);
+        if (!parsed.success) {
+          ack?.({ kind: 'bad_request' });
+          return;
+        }
+
+        const authDeps = options.auth;
+        if (authDeps === undefined) {
+          // A server built without auth cannot take bids. Refusing is the only
+          // safe reading of a missing dependency on this path.
+          ack?.({ kind: 'unauthenticated', reason: 'no_token' });
+          return;
+        }
+
+        const who = await bidderFromToken(authDeps, handshakeToken);
+        if (!who.ok) {
+          // The client fetches a fresh token and reconnects. It is told which
+          // kind of failure it was so it can tell "sign in again" from "your
+          // token simply aged out".
+          ack?.({ kind: 'unauthenticated', reason: who.failure });
+          return;
+        }
+
+        const outcome = await placeBidForBidder(live, who.bidder, {
+          lotId: parsed.data.lotId,
+          maxKobo: BigInt(parsed.data.maxKobo),
+          idempotencyKey: parsed.data.idempotencyKey,
+          source: 'web',
+        });
+        ack?.(outcome);
       })();
     });
 

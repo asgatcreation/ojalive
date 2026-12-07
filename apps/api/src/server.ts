@@ -1,6 +1,7 @@
 import { Redis } from 'ioredis';
 import { createDb } from '@ojalive/db';
 import { ScriptRunner, type LiveContext } from '@ojalive/live';
+import { BidTokenSecret } from '@ojalive/auth';
 import { loadApiEnv } from './env.js';
 import { buildApp } from './app.js';
 import { createRealtime } from './realtime/server.js';
@@ -23,7 +24,16 @@ async function main(): Promise<void> {
   const scripts = await ScriptRunner.create(redis);
   const live: LiveContext = { db: database.db, redis, scripts };
 
-  const app = await buildApp({ env, isReady: () => ready, live, redis });
+  // Identity for the bid path. The API never reads a session cookie: the web
+  // app owns the session and mints a short-lived token the browser presents
+  // here and on the socket handshake. ADR-0013.
+  const auth = {
+    secret: BidTokenSecret.fromString(env.SOCKET_TOKEN_SECRET),
+    redis,
+    db: database.db,
+  };
+
+  const app = await buildApp({ env, isReady: () => ready, live, redis, auth });
 
   await app.listen({ port: env.API_PORT, host: env.API_HOST });
 
@@ -35,6 +45,7 @@ async function main(): Promise<void> {
     redis,
     logger: app.log,
     corsOrigins: env.CORS_ORIGINS,
+    auth,
   });
 
   // Readiness means both dependencies answered, not merely that we bound a port.

@@ -1,15 +1,17 @@
 /**
  * The socket protocol, validated with zod like any other boundary.
  *
- * Sockets are **read-only** in this milestone. A client can watch a lot, catch
- * up after a reconnect, and ask the server what time it is. Bids go over HTTP,
- * because a bid needs an authenticated caller and real authentication arrives
- * in milestone 7 — accepting bids from a socket that merely claims a user id
- * would be a hole, not a shortcut.
+ * Watching is anonymous: anybody may open a lot page and see the price move,
+ * and requiring a sign-in to look at an auction would be a strange sort of
+ * auction house. Bidding is not. A socket that wants to bid presents a
+ * short-lived token in its handshake, and the identity it proves is pinned to
+ * the connection for its lifetime — the client cannot send a user id, and
+ * nothing in these payloads carries one. ADR-0013.
  */
 
 import { z } from 'zod';
 import type { PublicLotEvent, PublicLotSnapshot } from '@ojalive/live';
+import type { BidAck } from '../routes/bids.js';
 
 /** Client to server. */
 export const CLIENT_EVENTS = {
@@ -17,6 +19,8 @@ export const CLIENT_EVENTS = {
   unwatch: 'lot:unwatch',
   resync: 'lot:resync',
   time: 'clock:time',
+  /** Place a bid. Needs a handshake token; the payload carries no identity. */
+  bid: 'lot:bid',
 } as const;
 
 /** Server to client. */
@@ -75,6 +79,44 @@ export type ResyncReply =
    */
   | { readonly kind: 'snapshot'; readonly snapshot: PublicLotSnapshot }
   | { readonly kind: 'unknown_lot' };
+
+/**
+ * A bid, as a socket sends it.
+ *
+ * Note what is **not** here: a user id. It comes from the handshake token and
+ * nowhere else, because a field a client can fill in is a field a client can
+ * lie about, and the whole point of this milestone was to stop taking a
+ * bidder's word for who they are.
+ *
+ * `maxKobo` is a decimal string of whole kobo. A JSON number cannot hold a
+ * large naira amount in kobo without losing precision.
+ */
+export const bidPayloadSchema = z.object({
+  lotId: z.string().uuid(),
+  maxKobo: z.string().regex(/^[1-9]\d{0,17}$/),
+  idempotencyKey: z.string().min(8).max(100),
+});
+
+export type BidPayload = z.infer<typeof bidPayloadSchema>;
+
+/**
+ * What the server answers a bid with.
+ *
+ * `rejected` is a normal answer, not a failure: it carries an enumerated
+ * reason the bidder can act on, and we count them as a metric.
+ */
+export type BidReply =
+  | { readonly kind: 'accepted'; readonly ack: BidAck }
+  | { readonly kind: 'replayed'; readonly ack: BidAck }
+  | {
+      readonly kind: 'rejected';
+      readonly reason: string;
+      readonly message: string | null;
+      readonly nextAcceptableKobo?: string;
+    }
+  /** No token on the handshake, or one that has expired. Reconnect with a new one. */
+  | { readonly kind: 'unauthenticated'; readonly reason: string }
+  | { readonly kind: 'bad_request' };
 
 export function lotRoom(lotId: string): string {
   return `lot:${lotId}`;

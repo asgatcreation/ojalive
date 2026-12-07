@@ -129,7 +129,14 @@ nearer the user. See `docs/adr/0002-single-region-london.md`.
    answers for the page, the REST endpoint and the socket handler. A tier and
    the evidence for it are written in one transaction. ADR-0012.
 
-6. **Categories are data, not code.** A category's fields and its auction rules
+6. **The API never reads a cookie.** The web app owns the session and mints a
+   ten-minute HMAC token; the browser presents it as a bearer header and on the
+   socket handshake. The token says only _who_. Tier, status and session
+   validity are re-read per bid from a thirty-second Redis cache, so the bid
+   path stays off Postgres and a suspension still bites within seconds.
+   ADR-0013.
+
+7. **Categories are data, not code.** A category's fields and its auction rules
    live in JSONB, written by staff. Nothing in the codebase names a category, a
    published schema version is immutable, and unknown attribute keys are
    refused. Proved by an integration test that adds a category named nowhere

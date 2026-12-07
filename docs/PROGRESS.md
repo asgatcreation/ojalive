@@ -303,11 +303,44 @@ Postgres; `pnpm verify` green and the whole integration suite green (66 tests,
   verify a phone with a code read from the log, and watch the limit appear on
   the account page. No console errors.
 
+## Milestone 7, slice 3 — the authenticated bid endpoint (done)
+
+A bid can now be placed, over HTTP and over a socket, and only by somebody we
+can name. 21 new unit tests and 18 new integration tests; the whole integration
+suite is green (84 tests, 10 files) and `pnpm verify` passes.
+
+- **Short-lived bid tokens, not cookies.** ADR-0012 said the API would read the
+  session; that was half an answer, because a cookie scoped to the web app's
+  origin is not sent to the API's origin and a WebSocket handshake carries no
+  cookie at all. The web app mints an HMAC-signed token
+  (`v1.<userId>.<sessionId>.<expiry>.<sig>`, ten minutes) at
+  `GET /api/bid-token`; the browser presents it as a bearer header and as
+  `auth.token` on the handshake. One mechanism for both. ADR-0013 amends
+  ADR-0012 to say so.
+- **The token carries no tier, no limit and no status**, deliberately — all
+  three change while it is valid. There is a test whose only job is to fail if
+  the token ever grows a field.
+- **The bidder's standing is cached in Redis for thirty seconds**, so the bid
+  path stays off Postgres and keeps the one-round-trip claim. One query joins
+  `sessions` to `users` and answers all three questions at once.
+  `forgetStanding` drops it the moment a tier changes, so a bidder who has just
+  verified their phone can bid at once.
+- **Both ways in run the same function.** `placeBidForBidder` is called by
+  `POST /lots/:lotId/bids` and by the `lot:bid` socket event, so a rule cannot
+  be added to one and not the other. The socket payload carries **no user id**,
+  and a test places a bid with another bidder's id in the payload to prove it
+  is ignored.
+- **The acknowledgement leaks nothing.** New price, bid count, whether you
+  lead, whether the clock moved — never any maximum and never the reserve,
+  checked by serialising the whole response and searching it.
+- Rejections are 409 with an enumerated reason, not 500: a bidder being over
+  their tier limit is a normal answer to a well-formed request.
+
 ## Next (milestone 7 — the public site and live bidding UI)
 
 0. ~~**The visual direction**, shown before the full build~~ — done, above.
 1. ~~**Authentication and verification tiers**~~ — done, above. ADR-0012.
-2. **The bid endpoint**, over sockets and REST, with the idempotency key the engine already expects.
+2. ~~**The bid endpoint**, over sockets and REST~~ — done, above. ADR-0013.
 3. **Lot and category pages, server-rendered for SEO**, built from `formModel`, `specTable`,
    `cardSummary` and `filterModel` — no per-category code.
 4. **The live bidding UI**: countdown, soft-close extension, proxy bid entry, quick-bid buttons, and

@@ -9,6 +9,8 @@ import type { Redis } from 'ioredis';
 import type { ApiEnv } from './env.js';
 import { registry } from './lib/metrics.js';
 import { registerLotRoutes } from './routes/lots.js';
+import { registerBidRoutes } from './routes/bids.js';
+import type { AuthDeps } from './auth.js';
 
 export interface BuildAppOptions {
   readonly env: ApiEnv;
@@ -20,6 +22,12 @@ export interface BuildAppOptions {
    */
   readonly live?: LiveContext;
   readonly redis?: Redis;
+  /**
+   * How a bearer token becomes a bidder. Without it the bid route is not
+   * registered at all, so a misconfigured server returns 404 rather than
+   * quietly accepting bids from anybody.
+   */
+  readonly auth?: AuthDeps;
 }
 
 /**
@@ -28,7 +36,7 @@ export interface BuildAppOptions {
  * Kept separate from starting it so tests can build an app, inject requests and
  * never open a port.
  */
-export async function buildApp({ env, isReady, live, redis }: BuildAppOptions) {
+export async function buildApp({ env, isReady, live, redis, auth }: BuildAppOptions) {
   // Pretty logs in development only. Built conditionally rather than set to
   // `undefined`, because `exactOptionalPropertyTypes` treats those differently.
   const transport =
@@ -46,6 +54,7 @@ export async function buildApp({ env, isReady, live, redis }: BuildAppOptions) {
       redact: {
         paths: [
           'req.headers.authorization',
+          'req.headers["x-bid-token"]',
           'req.headers.cookie',
           'req.headers["x-paystack-signature"]',
           'req.body.password',
@@ -99,6 +108,7 @@ export async function buildApp({ env, isReady, live, redis }: BuildAppOptions) {
 
   if (live !== undefined && redis !== undefined) {
     registerLotRoutes(app, { live, redis });
+    if (auth !== undefined) registerBidRoutes(app, { live, redis, auth });
   }
 
   return app;

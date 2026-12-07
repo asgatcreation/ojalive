@@ -7,6 +7,7 @@ const testEnv = loadApiEnv({
   LOG_LEVEL: 'fatal',
   DATABASE_URL: 'postgresql://ojalive:ojalive@localhost:55436/ojalive_test',
   REDIS_URL: 'redis://localhost:56386',
+  SOCKET_TOKEN_SECRET: 'a-test-socket-token-secret-of-sufficient-length',
 });
 
 describe('api app', () => {

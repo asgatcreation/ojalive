@@ -20,6 +20,7 @@
     "@ojalive/shared": "workspace:*",
     "better-auth": "1.7.29",
     "drizzle-orm": "0.45.4",
+    "ioredis": "6.0.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

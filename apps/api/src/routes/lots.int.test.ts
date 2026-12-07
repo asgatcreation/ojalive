@@ -42,6 +42,7 @@ beforeAll(async () => {
     LOG_LEVEL: 'error',
     DATABASE_URL: TEST_DATABASE_URL,
     REDIS_URL: TEST_REDIS_URL,
+    SOCKET_TOKEN_SECRET: 'a-test-socket-token-secret-of-sufficient-length',
   });
   app = await buildApp({ env, isReady: () => true, live, redis });
 });
